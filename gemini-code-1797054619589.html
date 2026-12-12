@@ -1,0 +1,525 @@
+<!DOCTYPE html>
+<html lang="zh-TW">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>我的專屬動漫評分清單</title>
+  <script src="https://cdn.tailwindcss.com"></script>
+  <style>
+    body { font-family: "Noto Sans TC", "Microsoft JhengHei", system-ui, sans-serif; }
+    .score-10 { background: #fef08a; color: #854d0e; border-color: #facc15; }
+    .score-9  { background: #fed7aa; color: #9a3412; border-color: #fb923c; }
+    .score-8  { background: #fecaca; color: #991b1b; border-color: #f87171; }
+    .score-7  { background: #e9d5ff; color: #6b21a8; border-color: #c084fc; }
+    .score-6  { background: #bfdbfe; color: #1e40af; border-color: #60a5fa; }
+    .score-5  { background: #bbf7d0; color: #166534; border-color: #4ade80; }
+    .score-4  { background: #e2e8f0; color: #334155; border-color: #94a3b8; }
+    .score-3  { background: #cbd5e1; color: #1e293b; border-color: #94a3b8; }
+    .score-2  { background: #94a3b8; color: #0f172a; border-color: #64748b; }
+    .score-1  { background: #64748b; color: #ffffff; border-color: #475569; }
+    .score-low{ background: #f1f5f9; color: #64748b; border-color: #cbd5e1; }
+  </style>
+</head>
+<body class="bg-neutral-950 text-neutral-100 min-h-screen">
+  <div class="max-w-[1600px] mx-auto px-4 py-6">
+    <!-- 標題與工具列 -->
+    <header class="flex flex-col md:flex-row md:items-center md:justify-between gap-4 mb-5">
+      <div>
+        <h1 class="text-2xl md:text-3xl font-bold tracking-tight text-white flex items-center gap-2">
+          <span>🎬</span> 我的動漫分類評分庫
+        </h1>
+        <p class="text-neutral-400 text-sm mt-1">
+          共收錄 <span id="totalCount" class="text-sky-400 font-semibold">0</span> 部作品・
+          <span id="modeBadge" class="text-neutral-400">訪客瀏覽模式（唯讀）</span>
+        </p>
+      </div>
+      <div class="flex flex-wrap gap-2">
+        <button onclick="toggleAdmin()" id="adminBtn"
+          class="px-3 py-1.5 text-xs font-medium rounded-lg bg-neutral-800 hover:bg-neutral-700 text-amber-300 border border-neutral-700 transition cursor-pointer">
+          🔒 管理者登入
+        </button>
+        <div id="adminTools" class="hidden flex-wrap gap-2">
+          <button onclick="exportData()" class="px-3 py-1.5 text-xs font-medium rounded-lg bg-sky-900/60 hover:bg-sky-800/70 text-sky-200 border border-sky-700/60 transition cursor-pointer">
+            ⬇ 匯出 data.json 備份
+          </button>
+          <label class="px-3 py-1.5 text-xs font-medium rounded-lg bg-neutral-800 hover:bg-neutral-700 border border-neutral-700 cursor-pointer transition">
+            ⬆ 匯入 JSON
+            <input type="file" accept=".json" onchange="importData(event)" class="hidden" />
+          </label>
+          <button onclick="resetDefault()" class="px-3 py-1.5 text-xs font-medium rounded-lg bg-rose-950/60 hover:bg-rose-900/70 text-rose-300 border border-rose-800/60 transition cursor-pointer">
+            ↺ 還原初始清單
+          </button>
+        </div>
+      </div>
+    </header>
+
+    <!-- 分類編號對照表 -->
+    <section class="bg-neutral-900 border border-neutral-800 rounded-xl p-3.5 mb-5">
+      <div class="text-xs font-semibold text-neutral-400 uppercase tracking-wider mb-2">分類數字對照（點擊可快速篩選）</div>
+      <div id="categoryLegend" class="flex flex-wrap gap-2"></div>
+    </section>
+
+    <!-- 快速新增表單（僅管理者登入後顯示） -->
+    <section id="addSection" class="hidden bg-neutral-900 border border-amber-500/30 rounded-xl p-4 mb-5 shadow-lg">
+      <form id="addForm" onsubmit="addAnime(event)" class="grid grid-cols-1 md:grid-cols-12 gap-3 items-end">
+        <div class="md:col-span-4">
+          <label class="block text-xs font-medium text-neutral-300 mb-1">動漫名稱</label>
+          <input id="inputTitle" type="text" required placeholder="例如：重生者的魔法一定要特別"
+            class="w-full px-3.5 py-2 rounded-lg bg-neutral-950 border border-neutral-700 text-white placeholder-neutral-500 focus:outline-none focus:border-sky-500 text-sm" />
+        </div>
+        <div class="md:col-span-2">
+          <label class="block text-xs font-medium text-neutral-300 mb-1">分類編號 (1~9)</label>
+          <select id="inputCat"
+            class="w-full px-3.5 py-2 rounded-lg bg-neutral-950 border border-neutral-700 text-white focus:outline-none focus:border-sky-500 text-sm">
+          </select>
+        </div>
+        <div class="md:col-span-2">
+          <label class="block text-xs font-medium text-neutral-300 mb-1">評分 (1~10)</label>
+          <select id="inputScore"
+            class="w-full px-3.5 py-2 rounded-lg bg-neutral-950 border border-neutral-700 text-white focus:outline-none focus:border-sky-500 text-sm">
+            <option value="10">10 分</option><option value="9">9 分</option><option value="8" selected>8 分</option>
+            <option value="7">7 分</option><option value="6">6 分</option><option value="5">5 分</option>
+            <option value="4">4 分</option><option value="3">3 分</option><option value="2">2 分</option><option value="1">1 分</option>
+          </select>
+        </div>
+        <div class="md:col-span-2">
+          <label class="block text-xs font-medium text-neutral-300 mb-1">封面圖片（高清保存）</label>
+          <input id="inputFile" type="file" accept="image/*" onchange="previewImage(event)"
+            class="w-full text-xs text-neutral-400 file:mr-2 file:py-2 file:px-3 file:rounded-lg file:border-0 file:text-xs file:font-semibold file:bg-neutral-800 file:text-sky-300 hover:file:bg-neutral-700 cursor-pointer" />
+          <input id="inputImage" type="hidden" />
+        </div>
+        <div class="md:col-span-2">
+          <button type="submit"
+            class="w-full py-2 px-4 rounded-lg bg-sky-600 hover:bg-sky-500 text-white font-medium text-sm shadow transition cursor-pointer">
+            ＋ 新增動漫
+          </button>
+        </div>
+      </form>
+    </section>
+
+    <!-- 搜尋與篩選控制列 -->
+    <section class="flex flex-col sm:flex-row gap-3 mb-5">
+      <div class="relative flex-1">
+        <input id="searchInput" type="text" oninput="render()" placeholder="🔍 搜尋動漫關鍵字..."
+          class="w-full px-4 py-2 rounded-lg bg-neutral-900 border border-neutral-800 text-sm text-white placeholder-neutral-500 focus:outline-none focus:border-sky-500" />
+      </div>
+      <div class="flex gap-2">
+        <select id="filterScore" onchange="render()"
+          class="px-3 py-2 rounded-lg bg-neutral-900 border border-neutral-800 text-sm text-neutral-200 focus:outline-none focus:border-sky-500">
+          <option value="all">所有評分</option>
+          <option value="10">10 分</option><option value="9">9 分</option><option value="8">8 分</option>
+          <option value="7">7 分</option><option value="6">6 分</option><option value="5">5 分</option>
+          <option value="4">4 分</option><option value="3">3 分</option><option value="2">2 分</option><option value="1">1 分</option>
+        </select>
+        <select id="sortOrder" onchange="render()"
+          class="px-3 py-2 rounded-lg bg-neutral-900 border border-neutral-800 text-sm text-neutral-200 focus:outline-none focus:border-sky-500">
+          <option value="scoreDesc">評分：高 → 低</option>
+          <option value="scoreAsc">評分：低 → 高</option>
+          <option value="newest">最新新增優先</option>
+        </select>
+      </div>
+    </section>
+
+    <!-- 多欄直式海報牆 -->
+    <main id="animeGrid" class="grid grid-cols-2 sm:grid-cols-3 md:grid-cols-4 lg:grid-cols-6 xl:grid-cols-7 gap-3.5"></main>
+  </div>
+
+  <script>
+    // 建議改為您自己的管理密碼（純前端密碼鎖，主要用於防止誤操作與隱藏編輯介面）
+    const ADMIN_PASSCODE = "1234";
+    const DATA_URL = "./data.json";
+
+    const CATEGORIES = {
+      1: "異世界穿越", 2: "休閒", 3: "懸疑推理", 4: "奇幻/超能力",
+      5: "戀愛", 6: "龍傲天", 7: "運動", 8: "劇情", 9: "電影"
+    };
+
+    const INITIAL_RAW = [["刀劍神域",1,10],["NO GAME NO LIFE遊戲人生",1,10],["Dr. Stone新石紀",1,10],["關於我轉生變成史萊姆這檔事",1,10],["無職轉生，到了異世界就拿出真本事",1,9],["月光下的異世界之旅",1,9],["RE:從零開始的異世界生活",1,9],["為美好世界獻上祝福",1,9],["盾之勇者成名錄",1,9],["記錄的地平線",1,9],["香格里拉・開拓異境～糞作獵手挑戰神作",1,9],["overload",1,9],["現實主義勇者的王國重建記",1,8],["異世界食堂",1,8],["刀劍神域外傳 Gun Gale Online",1,8],["異世界歸來的舅舅",1,8],["萬事屋齋藤先生轉生異世界",1,8],["擁有超常技能的異世界流浪美食家",1,8],["轉生為第七王子，隨心所欲的魔法學習之路",1,8],["平凡職業造就世界最強",1,8],["轉生貴族憑鑑定技能扭轉人生",1,7],["異世界藥局",1,7],["這個勇者明明超 TUEEE 卻過度謹慎！",1,7],["世界頂尖的暗殺者轉生為異世界貴族",1,7],["轉生公主與天才千金的魔法革命",1,7],["治癒魔法的錯誤使用法",1,7],["暗黑企業的迷宮",1,7],["全修。",1,7],["打工吧!魔王大人",1,6],["我立於百萬生命之上",1,6],["與變成了異世界美少女的大叔一起冒險",1,6],["在異世界獲得超強能力的我，在現實世界照樣無敵～等級提升改變人生命運",1,6],["熊熊勇闖異世界",1,6],["異世界爆肝工程師",1,6],["實況主的逃脫遊戲【直播中】",1,6],["零之使魔",1,6],["如果究極進化的完全沉浸 RPG 比現實還更像垃圾遊戲的話",1,5],["秒殺外掛太強了，異世界的傢伙們根本就不是對手。",1,5],["眾神眷顧的男人",1,5],["進化果實～不知不覺踏上勝利的人生",1,5],["搖曳露營",2,10],["入間同學入魔了！",2,10],["吸血鬼馬上死",2,10],["SPY×FAMILY 間諜家家酒",2,9],["天地創造設計部",2,9],["秘密內幕-女警的反擊",2,9],["工作細胞",2,9],["徹夜之歌",2,9],["異世界悠閒農家",2,9],["能幹貓今天也憂鬱",2,8],["明日同學的水手服",2,8],["mono女孩",2,8],["小林家的女僕龍",2,8],["異種族風俗娘評鑑指南",2,8],["不當哥哥了！",2,8],["隨興旅－That′s Journey",2,7],["碧藍之海",2,7],["來到棒球場捕捉我吧！",2,7],["地下城中的人",2,7],["末日後酒店",2,7],["魔女之旅",2,7],["為美好的世界獻上爆焰！",2,6],["外星人姆姆",2,6],["明天，美食廣場見。",2,6],["SLOW LOOP-女孩的釣魚慢活",2,6],["怪人開發部的黑井津小姐",2,6],["組長女兒與保姆",2,6],["菜鳥鍊金術師開店營業中",2,5],["不道德公會",2,5],["天籟人偶",2,5],["冰菓",3,10],["奇巧計程車",3,10],["夏日重現",3,10],["藥師少女的獨語",3,9],["歡迎來到實力至上的主義教室",3,9],["虛構推理",3,9],["天國大魔境",3,9],["不死少女的謀殺鬧劇",3,9],["小市民系列",3,8],["重啟咲良田",3,8],["死亡筆記本",3,8],["彼方的阿斯特拉",3,8],["SHADOWS HOUSE-影宅",3,8],["朋友遊戲",3,8],["命運石之門",3,7],["ID: INVADED 異度侵入",3,7],["我家的英雄",3,7],["鴨乃橋論的禁忌推理",3,7],["狂賭之淵",3,7],["無能力者娜娜",3,6],["中禪寺老師妖怪講義錄 解謎就交給老師",3,6],["黃昏旅店",3,6],["憂國的莫里亞蒂",3,6],["天久鷹央的推理病歷表",3,6],["約定的夢幻島",3,5],["謊言遊戲",3,5],["神明渴求著遊戲",3,5],["科學超電磁泡",4,10],["我的英雄學院",4,10],["在地下城尋求邂逅是否搞錯了什麼",4,10],["咒術迴戰",4,10],["86－不存在的戰區",4,10],["境界觸發者",4,10],["鋼之鍊金術師",4,10],["葬送的芙莉蓮",4,9],["迷宮飯",4,9],["海盜戰記",4,9],["炎炎消防隊",4,9],["鬼滅之刃",4,9],["瓦尼塔斯的手札",4,9],["國王排名",4,9],["高校之神",4,9],["偵探已經，死了。",4,9],["進擊的巨人",4,9],["約會大作戰",4,9],["哥布林殺手",4,9],["屍體如山的死亡遊戲",4,9],["地獄樂",4,8],["不死不運",4,8],["狩龍人拉格納",4,8],["怪獸 8 號",4,8],["判處勇者刑",4,8],["來自深淵",4,8],["境界的彼方",4,8],["鏈鋸人",4,8],["七大罪",4,8],["怪物事變",4,8],["全職高手",4,8],["心靈判官",4,8],["從零開始的魔法書",4,8],["重生者的魔法一定要特別",4,7],["夜櫻家大作戰",4,7],["終末的女武神",4,7],["TP 時光特警",4,7],["婚姻劇毒",4,7],["黃泉使者",4,7],["佐佐木與文鳥小嗶",4,7],["勇者赫魯庫",4,7],["戰鬥員派遣中！",4,7],["魔法使黎明期",4,7],["機動戰士鋼彈 水星的魔女",4,7],["公主連結",4,7],["達爾文遊戲",4,7],["青之驅魔師",4,6],["東京喰種",4,6],["勇者死了",4,6],["灰與幻想的格林姆迦爾",4,6],["DECA - DENCE",4,6],["異獸魔都",4,6],["LV1 魔王與獨居廢勇者",4,6],["Silent Witch 沉默魔女的祕密",4,6],["Gachiakuta",4,6],["真･武士傳 YAIBA",4,6],["不相信人類的冒險者們好像要去拯救世界",4,6],["魔法禁書目錄",4,6],["科學一方通行",4,6],["平穩世代的韋駄天們",4,5],["世界盡頭的聖騎士",4,5],["白金終局",4,5],["魔都精兵的奴隸",4,5],["非自願的不死冒險者",4,5],["魔法帽的工作室",4,5],["勇者之渣",4,5],["忍之一時",4,5],["契約之吻",4,5],["夏洛特",4,5],["婚戒物語",4,5],["記憶縫線 YOUR FORMA",4,5],["罪惡王冠",4,5],["桃子男孩渡海而來",4,4],["桃源暗鬼",4,4],["輪迴的花瓣",4,4],["為何我的世界被遺忘了",4,4],["宿命迴響：命運節拍",4,4],["急戰 5 秒殊死鬥",4,4],["食鏽末世錄",4,4],["果然我的青春戀愛喜劇搞錯了",5,10],["輝夜姬想讓人告白～天才們的戀愛頭腦戰",5,10],["不起眼女主角培育法",5,10],["我內心的糟糕念頭",5,10],["堀與宮村",5,10],["相反的你和我",5,10],["躍動青春",5,9],["青春豬頭少年不會夢到兔女郎學姊",5,9],["戀上換裝娃娃",5,9],["古見同學有交流障礙症",5,9],["久保同學不放過我",5,9],["放學後失眠的你",5,9],["政宗君的復仇",5,9],["青春之箱",5,9],["敗北女角太多了",5,9],["義妹生活",5,8],["冰之城牆",5,8],["超超超超超喜歡你的 100 個女朋友",5,8],["和山田談場 Lv999 的戀愛",5,8],["刮掉鬍子的我與撿到的女高中生",5,8],["式守同學不只可愛而已",5,8],["夫婦以上，戀人未滿",5,8],["五等分的花嫁",5,8],["杜鵑婚約",5,8],["薰香花朵凜然綻放",5,8],["出租女友",5,8],["愛在征服世界後",5,7],["繼母的拖油瓶是我的前女友",5,7],["弱角友崎同學",5,7],["小智是女孩啦！",5,7],["傲嬌反派千金莉潔洛特與實況主遠藤同學及解說員小林同學",5,7],["位於戀愛光譜極端的我們",5,7],["午夜的傾心旋律",5,7],["躲在超市後門抽菸的兩人",5,7],["聽說你們要結婚",5,7],["冰屬性男子與無表情女子",5,6],["家有女友",5,6],["不會拿捏距離的阿波連同學",5,6],["戀愛Flops",5,6],["北海道辣妹金古錐",5,6],["單人房、日照一般、附天使",5,6],["不時輕聲地以俄語遮羞的鄰座艾莉同學",5,6],["雙人單身露營",5,6],["我和班上最討厭的女生結婚了",5,6],["相愛相殺",5,6],["線上遊戲的老婆不可能是女生",5,6],["我喜歡的女孩忘記戴眼鏡",5,5],["男女之間存在純友情嗎？（不，不存在！）",5,5],["青梅竹馬絕對不會輸的戀愛喜劇",5,5],["滿懷美夢的少年是現實主義者",5,5],["女朋友 and 女朋友",5,5],["魔法科高中的劣等生",6,10],["一拳超人",6,10],["路人超能100",6,10],["魔王學院的不適任者",6,10],["我想成為影之強者",6,10],["肌肉魔法使-MASHLE",6,10],["怕痛的我，把防禦力點滿就對了",6,9],["黑之召喚士",6,9],["回復術士的重啟人生",6,9],["我獨自升級",6,9],["野生的大魔王出現了",6,9],["地獄模式 ～喜歡挑戰特殊成就的玩家在廢設定的異世界成為無雙",6,9],["異世界魔王與召喚少女的奴隸魔術",6,9],["魔法科高中的優等生",6,9],["骸骨騎士大人異世界冒險中",6,9],["女性向遊戲世界對路人角色很不友好",6,9],["被勇者隊伍開除的馭獸使，邂逅了最強種的貓耳少女",6,9],["因為不是真正的夥伴而被逐出勇者隊伍，流落到邊境展開慢活人生",6,8],["金裝的維爾梅",6,8],["最強陰陽師的異世界轉生記",6,8],["其實，我是最強的？",6,8],["最狂輔助職業【話術士】世界最強戰團聽我號令",6,8],["比方說，這是個出身魔王關附近的少年在新手村生活的故事",6,8],["持續狩獵史萊姆三百年，不知不覺就練到 LV MAX",6,8],["勇者、辭職不幹了",6,8],["精靈幻想記",6,8],["大貴族",6,8],["被解僱的暗黑士兵（30多歲）開始了慢生活的第二人生",6,8],["英雄王，為了窮盡武道而轉生～而後成為世界最強見習騎士♀",6,7],["雖然等級只有 1 級但固有技能是最強",6,7],["安逸領主的愉快領地防衛～用生產系魔術將無名村改造成最強要塞都市",6,7],["只有我能進入的隱藏迷宮",6,7],["最強肉盾的迷宮攻略～擁有稀少技能體力 9999 的肉盾，被勇者隊伍辭退了～",6,7],["從Lv2開始開外掛的前勇者候補過著悠哉異世界生活",6,7],["魔王軍最強的魔術師是人類",6,7],["我要【招架】一切～反誤解的世界最強想成為冒險家",6,7],["孤單一人的異世界攻略",6,7],["轉生成蜘蛛又怎樣！",6,7],["盜墓王",6,6],["從 0 位居民開始的邊境領主大人",6,6],["終末起點",6,6],["公爵千金的家庭教師",6,6],["自稱賢者弟子的賢者",6,6],["里亞德錄大地",6,6],["冰劍的魔術師將要統一世界",6,6],["轉生貴族的異世界冒險錄～不知自重的眾神使徒～",6,6],["第二次被異世界召喚",6,6],["再見龍生，你好人生",6,6],["被逐出隊伍的治癒師，其實是最強",6,6],["身為暗殺者的我明顯比勇者還強",6,5],["史上最強大魔王轉生為村民 A",6,5],["失格紋的最強賢者",6,5],["Re:Monster",6,5],["轉生賢者的異世界生活～取得第二職業，成為世界最強",6,5],["點滿農民相關技能後，不知為何就變強了",6,5],["排球少年",7,10],["賽馬娘第二季",7,10],["青之蘆葦",7,9],["失憶投捕",7,9],["灌籃高手",7,9],["藍色監獄",7,8],["強風吹拂",7,8],["賽馬娘",7,8],["空色Utility",7,8],["2.43 清陰高中男子排球社",7,7],["白領羽球部",7,7],["大欺詐師",8,10],["暗殺教室",8,10],["Lycoris Recoil 莉可麗絲",8,10],["孤獨搖滾",8,10],["我推的孩子",8,10],["地。-關於地球的運動-",8,10],["比宇宙更遠的地方",8,9],["Vivy -Fluorite Eye's Song",8,9],["別對映像研出手",8,9],["我們的重製人生",8,9],["白沙的 Aquatope",8,9],["藍色時期",8,9],["殭屍 100",8,9],["殺手寓言",8,9],["狼與辛香料",8,9],["坂本日常",8,9],["GNOSIA",8,8],["穹廬下的魔女",8,8],["擅長逃跑的殿下",8,8],["BEASTARS",8,8],["天才王子的赤字國家重生術",8,8],["黃金神威",8,8],["派對咖孔明",8,8],["間諜教室",8,8],["魔法使的新娘",8,8],["萊莎的鍊金工房 ～常闇女王與秘密藏身處～ The Animation",8,8],["黑暗集會",8,7],["妻子變成小學生",8,7],["隱瞞之事",8,7],["紫羅蘭永恆花園",8,7],["章魚嗶的原罪",8,7],["相合之物",8,7],["佐賀的偶像是傳奇",8,7],["東京復仇者",8,7],["AI 電子基因",8,7],["16bit 的感動",8,7],["悲喜漁生",8,7],["怪人的沙拉碗",8,6],["群花綻放、彷如修羅",8,6],["直至魔女消逝",8,6],["九龍大眾浪漫",8,6],["LAZARUS 拉撒路",8,6],["歌劇少女",8,6],["光逝去的夏天",8,6],["厄里斯的聖杯",8,6],["我們仍未知道那天所看見的花名",8,6],["東京 24 區",8,6],["夜晚的水母不會游泳",8,5],["凍牌~地下麻將鬥牌錄",8,5],["BanG Dream! It's MyGO!!!!!",8,5],["七魔劍支配天下",8,5],["給不滅的你",8,5],["秋葉原冥途戰爭",8,5],["銀砂糖師與黑妖精",8,5],["極道主夫",8,5],["大雪海的凱納",8,5],["迷宮標記者",8,5],["月與萊卡與吸血公主",8,4],["防風少年",8,4],["NUKITASHI 住在拔作島上的我該如何是好？",8,4],["烈焰先鋒 救國的橘衣消防員",8,4],["靠死亡遊戲混飯吃",8,4],["成神之日",8,4],["你的名字",9,10],["言葉之庭",9,10],["酷愛電影的龐波小姐",9,9],["天氣之子",9,9],["怪物的孩子",9,8],["謝謝你，在世界的角落找到我",9,8],["鈴芽之旅",9,7],["午睡公主～不為人知的故事～",9,7]];
+
+    const DB_NAME = "MyAnimeIndexedDB_v5";
+    const STORE_NAME = "animeStore";
+    let db = null;
+    let animeList = [];
+    let selectedCategory = "all";
+    let isAdmin = false;
+
+    function openDB() {
+      return new Promise((resolve, reject) => {
+        const req = indexedDB.open(DB_NAME, 1);
+        req.onupgradeneeded = e => {
+          const database = e.target.result;
+          if (!database.objectStoreNames.contains(STORE_NAME)) {
+            database.createObjectStore(STORE_NAME);
+          }
+        };
+        req.onsuccess = e => resolve(e.target.result);
+        req.onerror = e => reject(e.target.error);
+      });
+    }
+
+    function dbGet(key) {
+      return new Promise((resolve, reject) => {
+        const tx = db.transaction(STORE_NAME, "readonly");
+        const req = tx.objectStore(STORE_NAME).get(key);
+        req.onsuccess = () => resolve(req.result);
+        req.onerror = () => reject(req.error);
+      });
+    }
+
+    function dbSet(key, val) {
+      return new Promise((resolve, reject) => {
+        const tx = db.transaction(STORE_NAME, "readwrite");
+        const req = tx.objectStore(STORE_NAME).put(val, key);
+        req.onsuccess = () => resolve();
+        req.onerror = () => reject(req.error);
+      });
+    }
+
+    // 優先嘗試讀取外部 data.json，若找不到或開啟本機檔案（file://）則回退至本機資料庫 / 初始資料
+    async function loadInitialList() {
+      try {
+        const res = await fetch(DATA_URL, { cache: "no-store" });
+        if (res.ok) {
+          const json = await res.json();
+          if (Array.isArray(json) && json.length > 0) {
+            return json;
+          }
+        }
+      } catch (e) {}
+
+      if (db) {
+        const saved = await dbGet("list");
+        if (Array.isArray(saved) && saved.length > 0) return saved;
+
+        const oldDBNames = ["MyAnimeIndexedDB_v4", "MyAnimeIndexedDB_v3", "MyAnimeIndexedDB_v2", "MyAnimeIndexedDB_v1", "MyAnimeLargeDB"];
+        for (const dbName of oldDBNames) {
+          try {
+            const oldData = await new Promise((resolve) => {
+              const r = indexedDB.open(dbName, 1);
+              r.onsuccess = () => {
+                const d = r.result;
+                if (!d.objectStoreNames.contains(STORE_NAME)) return resolve(null);
+                const tx = d.transaction(STORE_NAME, "readonly");
+                const g = tx.objectStore(STORE_NAME).get("list");
+                g.onsuccess = () => resolve(g.result);
+                g.onerror = () => resolve(null);
+              };
+              r.onerror = () => resolve(null);
+            });
+            if (Array.isArray(oldData) && oldData.length > 0) return oldData;
+          } catch (e) {}
+        }
+      }
+
+      return INITIAL_RAW.map((item, idx) => ({
+        id: idx + 1, title: item[0], category: item[1], score: item[2], image: ""
+      }));
+    }
+
+    async function init() {
+      try {
+        db = await openDB();
+      } catch (e) {
+        db = null;
+      }
+
+      animeList = await loadInitialList();
+      await save();
+      applyAdminUI();
+      populateSelects();
+      render();
+    }
+
+    async function save() {
+      try {
+        if (db) {
+          await dbSet("list", animeList);
+        }
+      } catch (e) {}
+    }
+
+    function toggleAdmin() {
+      if (isAdmin) {
+        isAdmin = false;
+        applyAdminUI();
+        render();
+        return;
+      }
+      const input = prompt("請輸入管理者密碼：");
+      if (input === null) return;
+      if (input === ADMIN_PASSCODE) {
+        isAdmin = true;
+        applyAdminUI();
+        render();
+      } else {
+        alert("密碼錯誤");
+      }
+    }
+
+    function applyAdminUI() {
+      const adminBtn = document.getElementById("adminBtn");
+      const adminTools = document.getElementById("adminTools");
+      const addSection = document.getElementById("addSection");
+      const modeBadge = document.getElementById("modeBadge");
+
+      if (isAdmin) {
+        adminBtn.textContent = "🔓 登出管理者";
+        adminBtn.className = "px-3 py-1.5 text-xs font-medium rounded-lg bg-amber-600 hover:bg-amber-500 text-white border border-amber-400/50 transition cursor-pointer";
+        adminTools.classList.remove("hidden");
+        adminTools.classList.add("flex");
+        addSection.classList.remove("hidden");
+        modeBadge.textContent = "管理者編輯模式（修改後請匯出 data.json 更新至 GitHub）";
+        modeBadge.className = "text-amber-400";
+      } else {
+        adminBtn.textContent = "🔒 管理者登入";
+        adminBtn.className = "px-3 py-1.5 text-xs font-medium rounded-lg bg-neutral-800 hover:bg-neutral-700 text-amber-300 border border-neutral-700 transition cursor-pointer";
+        adminTools.classList.add("hidden");
+        adminTools.classList.remove("flex");
+        addSection.classList.add("hidden");
+        modeBadge.textContent = "訪客瀏覽模式（唯讀）";
+        modeBadge.className = "text-neutral-400";
+      }
+    }
+
+    function populateSelects() {
+      const inputCat = document.getElementById("inputCat");
+      inputCat.innerHTML = Object.entries(CATEGORIES)
+        .map(([num, name]) => `<option value="${num}">${num} - ${name}</option>`).join("");
+    }
+
+    function setCategory(cat) {
+      selectedCategory = cat;
+      if (cat !== "all") document.getElementById("inputCat").value = cat;
+      render();
+    }
+
+    function compressImage(dataUrl, callback) {
+      const img = new Image();
+      img.onload = function() {
+        const canvas = document.createElement('canvas');
+        const MAX_DIM = 480;
+        let width = img.width, height = img.height;
+        if (width > height) {
+          if (width > MAX_DIM) { height = Math.round(height * (MAX_DIM / width)); width = MAX_DIM; }
+        } else {
+          if (height > MAX_DIM) { width = Math.round(width * (MAX_DIM / height)); height = MAX_DIM; }
+        }
+        canvas.width = width;
+        canvas.height = height;
+        const ctx = canvas.getContext('2d');
+        ctx.imageSmoothingEnabled = true;
+        ctx.imageSmoothingQuality = 'high';
+        ctx.drawImage(img, 0, 0, width, height);
+        callback(canvas.toDataURL('image/jpeg', 0.9));
+      };
+      img.src = dataUrl;
+    }
+
+    function previewImage(event) {
+      if (!isAdmin) return;
+      const file = event.target.files[0];
+      if (!file) return;
+      const reader = new FileReader();
+      reader.onload = e => {
+        compressImage(e.target.result, compressed => {
+          document.getElementById('inputImage').value = compressed;
+        });
+      };
+      reader.readAsDataURL(file);
+    }
+
+    async function addAnime(e) {
+      e.preventDefault();
+      if (!isAdmin) return;
+      const title = document.getElementById("inputTitle").value.trim();
+      const category = Number(document.getElementById("inputCat").value);
+      const score = Number(document.getElementById("inputScore").value);
+      const image = document.getElementById("inputImage").value;
+      if (!title) return;
+
+      const maxId = animeList.reduce((max, item) => Math.max(max, item.id), 0);
+      animeList.push({ id: maxId + 1, title, category, score, image });
+      await save();
+
+      document.getElementById("inputTitle").value = "";
+      document.getElementById("inputFile").value = "";
+      document.getElementById("inputImage").value = "";
+      render();
+    }
+
+    async function updateScore(id, newScore) {
+      if (!isAdmin) return;
+      const target = animeList.find(a => a.id === id);
+      if (target) { target.score = Number(newScore); await save(); render(); }
+    }
+
+    function changeImage(id) {
+      if (!isAdmin) return;
+      const input = document.createElement('input');
+      input.type = 'file';
+      input.accept = 'image/*';
+      input.onchange = e => {
+        const file = e.target.files[0];
+        if (!file) return;
+        const reader = new FileReader();
+        reader.onload = ev => {
+          compressImage(ev.target.result, async compressed => {
+            const target = animeList.find(a => a.id === id);
+            if (target) {
+              target.image = compressed;
+              await save();
+              render();
+            }
+          });
+        };
+        reader.readAsDataURL(file);
+      };
+      input.click();
+    }
+
+    async function deleteAnime(id) {
+      if (!isAdmin) return;
+      animeList = animeList.filter(a => a.id !== id);
+      await save();
+      render();
+    }
+
+    function scoreClass(score) {
+      if (score >= 10) return "score-10";
+      if (score === 9) return "score-9";
+      if (score === 8) return "score-8";
+      if (score === 7) return "score-7";
+      if (score === 6) return "score-6";
+      if (score === 5) return "score-5";
+      if (score === 4) return "score-4";
+      if (score === 3) return "score-3";
+      if (score === 2) return "score-2";
+      if (score === 1) return "score-1";
+      return "score-low";
+    }
+
+    function render() {
+      const legend = document.getElementById("categoryLegend");
+      const counts = {};
+      animeList.forEach(a => counts[a.category] = (counts[a.category] || 0) + 1);
+
+      let legendHTML = `<button onclick="setCategory('all')" class="px-3 py-1.5 rounded-lg text-xs font-medium border transition cursor-pointer ${selectedCategory === 'all' ? 'bg-sky-600 text-white border-sky-500' : 'bg-neutral-800 text-neutral-300 border-neutral-700 hover:bg-neutral-700'}">全部 (${animeList.length})</button>`;
+      for (const [num, name] of Object.entries(CATEGORIES)) {
+        const active = String(selectedCategory) === String(num);
+        legendHTML += `<button onclick="setCategory('${num}')" class="px-3 py-1.5 rounded-lg text-xs font-medium border transition cursor-pointer ${active ? 'bg-sky-600 text-white border-sky-500' : 'bg-neutral-800 text-neutral-300 border-neutral-700 hover:bg-neutral-700'}"><span class="font-bold text-sky-300 mr-1">${num}.</span>${name} (${counts[num] || 0})</button>`;
+      }
+      legend.innerHTML = legendHTML;
+
+      const keyword = document.getElementById("searchInput").value.trim().toLowerCase();
+      const filterScore = document.getElementById("filterScore").value;
+      const sortOrder = document.getElementById("sortOrder").value;
+
+      let filtered = animeList.filter(item => {
+        if (selectedCategory !== "all" && String(item.category) !== String(selectedCategory)) return false;
+        if (keyword && !item.title.toLowerCase().includes(keyword)) return false;
+        if (filterScore !== "all" && Number(item.score) !== Number(filterScore)) return false;
+        return true;
+      });
+
+      filtered.sort((a, b) => {
+        if (sortOrder === "scoreDesc") return b.score - a.score || a.id - b.id;
+        if (sortOrder === "scoreAsc") return a.score - b.score || a.id - b.id;
+        return b.id - a.id;
+      });
+
+      document.getElementById("totalCount").textContent = filtered.length;
+      const grid = document.getElementById("animeGrid");
+      if (filtered.length === 0) {
+        grid.innerHTML = `<div class="col-span-full text-center py-12 text-neutral-500">找不到符合條件的動漫！</div>`;
+        return;
+      }
+
+      grid.innerHTML = filtered.map(item => `
+        <div class="group bg-neutral-900 border border-neutral-800 hover:border-neutral-700 rounded-md overflow-hidden flex flex-col shadow transition">
+          <div ${isAdmin ? `onclick="changeImage(${item.id})"` : ""} title="${isAdmin ? '點擊更換封面圖片' : item.title}"
+               class="aspect-[2/3] w-full bg-neutral-950 relative ${isAdmin ? 'cursor-pointer' : ''} overflow-hidden border-b border-neutral-800/80">
+            ${item.image
+              ? `<img src="${item.image}" alt="${item.title}" class="w-full h-full object-cover object-center ${isAdmin ? 'group-hover:scale-105' : ''} transition duration-300" />`
+              : `<div class="w-full h-full flex flex-col items-center justify-center gap-1 text-xs text-neutral-500 p-2 text-center">
+                   <span class="text-xl">🎬</span>
+                   <span>${isAdmin ? '點擊上傳封面' : '尚無封面'}</span>
+                 </div>`
+            }
+            ${isAdmin ? `
+              <div class="absolute inset-0 bg-black/55 opacity-0 group-hover:opacity-100 flex items-center justify-center text-xs font-medium text-white transition">
+                更換圖片
+              </div>
+              <button onclick="event.stopPropagation(); deleteAnime(${item.id})" title="刪除作品"
+                class="opacity-0 group-hover:opacity-100 absolute top-1.5 right-1.5 w-6 h-6 rounded-full bg-black/70 hover:bg-rose-600 text-white text-xs flex items-center justify-center transition cursor-pointer">
+                ✕
+              </button>
+            ` : ""}
+          </div>
+
+          <div class="p-2 flex flex-col gap-1.5 bg-[#141414]">
+            <h3 class="text-xs font-semibold text-neutral-100 truncate" title="${item.title}">
+              ${item.title}
+            </h3>
+
+            <div class="flex items-center justify-between gap-1 text-[11px]">
+              <span class="truncate text-sky-400 font-medium" title="分類 ${item.category}・${CATEGORIES[item.category] || '未分類'}">
+                ${item.category}・${CATEGORIES[item.category] || "未分類"}
+              </span>
+
+              ${isAdmin ? `
+                <select aria-label="評分" onchange="updateScore(${item.id}, this.value)"
+                  class="shrink-0 px-1.5 py-0.5 rounded text-[11px] font-bold border cursor-pointer focus:outline-none ${scoreClass(item.score)}">
+                  ${[10,9,8,7,6,5,4,3,2,1].map(s => `<option value="${s}" ${item.score === s ? 'selected' : ''}>${s}分</option>`).join("")}
+                </select>
+              ` : `
+                <span class="shrink-0 px-1.5 py-0.5 rounded text-[11px] font-bold border ${scoreClass(item.score)}">
+                  ${item.score}分
+                </span>
+              `}
+            </div>
+          </div>
+        </div>
+      `).join("");
+    }
+
+    function exportData() {
+      if (!isAdmin) return;
+      const blob = new Blob([JSON.stringify(animeList, null, 2)], { type: "application/json" });
+      const url = URL.createObjectURL(blob);
+      const a = document.createElement("a");
+      a.href = url;
+      a.download = "data.json";
+      a.click();
+      URL.revokeObjectURL(url);
+    }
+
+    function importData(e) {
+      if (!isAdmin) return;
+      const file = e.target.files[0];
+      if (!file) return;
+      const reader = new FileReader();
+      reader.onload = async ev => {
+        try {
+          const data = JSON.parse(ev.target.result);
+          if (Array.isArray(data)) { animeList = data; await save(); render(); }
+        } catch {}
+      };
+      reader.readAsText(file);
+    }
+
+    async function resetDefault() {
+      if (!isAdmin) return;
+      if (confirm("確定要還原為最初清單嗎？")) {
+        if (db) await dbSet("list", null);
+        animeList = INITIAL_RAW.map((item, idx) => ({
+          id: idx + 1, title: item[0], category: item[1], score: item[2], image: ""
+        }));
+        await save();
+        render();
+      }
+    }
+
+    init();
+  </script>
+</body>
+</html>
